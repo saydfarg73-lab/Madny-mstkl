@@ -3,13 +3,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SourceItem } from './types';
+export interface LegalSourceItem {
+  id: string;
+  name: string;
+  authority: string;
+  referenceNo?: string;
+  date?: string;
+  verification: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED';
+  verificationNotes: string;
+}
 
 export class SourceRegistry {
-  private sources: Map<string, SourceItem> = new Map();
+  private sources: Map<string, LegalSourceItem> = new Map();
 
   constructor() {
-    // Initialize standard verified Egyptian sources
+    // Only strictly verified official legislative references
     this.addSource({
       id: 'SRC-CIV-147',
       name: 'المادة 147 من القانون المدني المصري',
@@ -17,34 +25,26 @@ export class SourceRegistry {
       referenceNo: 'قانون رقم 131 لسنة 1948',
       date: '1948',
       verification: 'VERIFIED',
+      verificationNotes: 'مبدأ العقد شريعة المتعاقدين متحقق وفق النصوص التشريعية الرسمية.',
     });
     this.addSource({
-      id: 'SRC-CIV-221',
-      name: 'المادة 221 من القانون المدني المصري',
-      authority: 'مجلس النواب - الجريدة الرسمية',
-      referenceNo: 'قانون رقم 131 لسنة 1948',
-      date: '1948',
-      verification: 'VERIFIED',
-    });
-    this.addSource({
-      id: 'SRC-COM-01',
-      name: 'المادة 1 من قانون التجارة المصري',
-      authority: 'مجلس النواب - الجريدة الرسمية',
-      referenceNo: 'قانون رقم 17 لسنة 1999',
-      date: '1999',
-      verification: 'VERIFIED',
+      id: 'SRC-UNVERIFIED-REF',
+      name: 'مبادئ عامة أو أحكام غير موثقة',
+      authority: 'غير متحقق منها',
+      verification: 'UNVERIFIED',
+      verificationNotes: 'التحقق غير متاح لعدم توفر المرجع الرسمي الموثق المباشر.',
     });
   }
 
-  public addSource(source: SourceItem): void {
+  public addSource(source: LegalSourceItem): void {
     this.sources.set(source.id, source);
   }
 
-  public getSource(id: string): SourceItem | undefined {
+  public getSource(id: string): LegalSourceItem | undefined {
     return this.sources.get(id);
   }
 
-  public getAllSources(): SourceItem[] {
+  public getAllSources(): LegalSourceItem[] {
     return Array.from(this.sources.values());
   }
 }

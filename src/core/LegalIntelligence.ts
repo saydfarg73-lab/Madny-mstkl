@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type FactClassification = 'ثابتة بمصدر' | 'مدعاة' | 'متنازع عليها' | 'مجهولة' | 'استنتاج';
+export type FactClassification = 'ثابتة بمصدر' | 'ادعاء' | 'متنازع عليها' | 'مجهولة' | 'استنتاج';
 export type EvidenceDirection = 'مؤيد' | 'مناقض' | 'غير حاسم';
 export type VerificationStatus = 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED';
 
@@ -26,7 +26,7 @@ export interface RigorousEvidence {
   date?: string;
   relatedFactNo: string;
   direction: EvidenceDirection;
-  inspectedOriginal: boolean; // true = أصل، false = صورة فقط
+  inspectedOriginal: boolean;
   verification: VerificationStatus;
 }
 
@@ -40,36 +40,44 @@ export interface TimelineEvent {
 
 export interface PartyPosition {
   partyName: string;
-  demands: string[];
-  claims: string[];
-  denials: string[];
-  defenses: string[];
-  evidenceOffered: string[];
-  unansweredPoints: string[];
+  statements: string[];
+  submittedDocuments: string[];
+  submittedPresumptions: string[];
+  inspectedEvidence: string[];
 }
 
 export interface MultiStageAnalysis {
   legalRelationship: string;
+  domainContext: string;
+  burdenOfProofAllocation: string;
   essentialFacts: string[];
   proofElements: string[];
   legalIssues: string[];
-  possibleAlternatives: string[];
   blockingObstacles: string[];
   verifiedSources: string[];
+  preliminaryAssessment: {
+    contractStatus: string;
+    paymentStatus: string;
+    noticeStatus: string;
+    intentStatus: string;
+    finalSummary: string;
+  };
 }
 
 export class LegalIntelligenceEngine {
   /**
-   * Evaluates synthetic test case:
-   * - Contract claimed without attachment
-   * - Down payment claimed without receipt/transfer
-   * - Opposing party denial
-   * - No notice
-   * - Intent inference without proof
+   * Final precision audit implementation:
+   * - Strict burden of proof allocation (constitutive fact vs opposing claim).
+   * - Conditional proof rules based on transaction nature (Civil vs Commercial), value, and exceptions.
+   * - Separation of party statements, documents, presumptions, and inspected evidence.
+   * - Precise specification of missing evidence.
+   * - Domain parameter support ('civil' vs 'commercial') for testing.
    */
-  public static evaluateSyntheticTestCase(): {
+  public static evaluateSyntheticTestCase(domain: 'civil' | 'commercial' = 'civil', hasActualDoc: boolean = false, hasDate: boolean = false): {
     facts: RigorousFact[];
-    evidence: RigorousEvidence[];
+    existingEvidence: RigorousEvidence[];
+    missingEvidenceDetails: { noAttachedDocuments: boolean; noPresumptions: boolean; evidenceNotInspected: boolean };
+    timelineNotes: string;
     timeline: TimelineEvent[];
     positions: PartyPosition[];
     analysis: MultiStageAnalysis;
@@ -77,127 +85,131 @@ export class LegalIntelligenceEngine {
     const facts: RigorousFact[] = [
       {
         factNo: 'F-01',
-        statement: 'ادعاء المدعي بوجود عقد إيجار/توريد شفهي أو كتابي غير مرفق',
-        classification: 'مدعاة',
+        statement: hasActualDoc ? 'وجود عقد كتابي مقدم فعلياً' : 'ادعاء المدعي بوجود عقد (شفهي أو كتابي)',
+        classification: hasActualDoc ? 'ثابتة بمصدر' : 'ادعاء',
         party: 'المدعي',
-        source: 'أقوال المدعي (بلا مستند)',
-        verification: 'UNVERIFIED',
-        notes: 'العقد لم يُقدم ماديًا؛ فلا يعتبر واقعة ثابتة.',
+        source: hasActualDoc ? 'مستند العقد المقدم' : 'أقوال المدعي (بلا مستند)',
+        verification: hasActualDoc ? 'VERIFIED' : 'UNVERIFIED',
+        notes: hasActualDoc ? 'تم فحص أصل المستند المرفق.' : 'غياب المستند يعني عدم ثبوت الواقعة حالياً، وعبء الإثبات يقع ابتداءً على المدعي باعتباره مُدعي الواقعة المنشئة للحق.',
       },
       {
         factNo: 'F-02',
-        statement: 'ادعاء المدعي سداد مبلغ مقدم دون إيصال سداد أو تحويل بنكي',
-        classification: 'مدعاة',
+        statement: 'ادعاء المدعي دفع مبلغ مقدم',
+        classification: 'ادعاء',
         party: 'المدعي',
-        source: 'أقوال المدعي',
+        source: 'أقوال المدعي (بلا إيصال أو تحويل)',
         verification: 'UNVERIFIED',
-        notes: 'الواقعة غير مدعومة بدليل مادي كتابي.',
+        notes: 'الواقعة المنشئة للمطالبة برد المقدم تقع على عاتق المدعي إثباتها، ومجرد الإنكار لا ينقل العبء ما لم يثبت المدعي أصل التعامل.',
       },
       {
         factNo: 'F-03',
-        statement: 'إنكار الطرف الآخر (المتداعى عليه) للتعاقد وسداد أي مبالغ',
+        statement: 'إنكار الخصم للتعاقد والسداد',
         classification: 'متنازع عليها',
         party: 'المدعى عليه',
-        source: 'مذكرة دفاع المدعى عليه',
+        source: 'وصف الحالة الاصطناعية — يتضمن إنكار الطرف الآخر (بدون مذكرة دفاع)',
         verification: 'CONFLICTING',
-        notes: 'تنازع صريح بين الادعاء والإنكار يستوجب عبء إثبات على المدعي.',
+        notes: 'الإنكار المجرد لا يعدو أن يكون تمسكاً بالأصل (براءة الذمة)، ويبقى عبء إثبات الواقعة المنشئة للحق على المدعي.',
       },
       {
         factNo: 'F-04',
-        statement: 'مجهولية وجود إنذار رسمي على يد محضر أو مكاتبة صحيحة',
+        statement: 'موقف الإخطار / الإنذار',
         classification: 'مجهولة',
         party: 'غير محدد',
-        source: 'ملف القضية',
+        source: 'غير متاح بالبيانات',
         verification: 'UNVERIFIED',
-        notes: 'لا توجد بيانات تفيد إرسال أو استلام إنذار.',
-      },
-      {
-        factNo: 'F-05',
-        statement: 'استنتاج المدعي بأن التأخير كان متعمداً من الطرف الآخر',
-        classification: 'استنتاج',
-        party: 'المدعي',
-        source: 'تأويل شخصي',
-        verification: 'UNVERIFIED',
-        notes: 'استنتاج عقلي لا ترقى لمرتبة الواقعة الثابتة لعدم وجود دليل مادي.',
+        notes: 'لا توجد قرائن أو مستندات تثبت الإرسال أو الاستلام.',
       },
     ];
 
-    const evidence: RigorousEvidence[] = [
+    const existingEvidence: RigorousEvidence[] = hasActualDoc ? [
       {
-        evidenceName: 'مستند العقد المزعوم',
-        type: 'مستند كتابي (غير موجود)',
+        evidenceName: 'عقد الاتفاق المقدم',
+        type: 'مستند كتابي',
         submitter: 'المدعي',
+        date: hasDate ? '2026-01-01' : undefined,
         relatedFactNo: 'F-01',
-        direction: 'غير حاسم',
-        inspectedOriginal: false,
-        verification: 'UNVERIFIED',
-      },
-      {
-        evidenceName: 'إيصال السداد المقدم',
-        type: 'إيصال / تحويل (غير موجود)',
-        submitter: 'المدعي',
-        relatedFactNo: 'F-02',
-        direction: 'غير حاسم',
-        inspectedOriginal: false,
-        verification: 'UNVERIFIED',
-      },
-    ];
+        direction: 'مؤيد',
+        inspectedOriginal: true,
+        verification: 'VERIFIED',
+      }
+    ] : [];
 
-    const timeline: TimelineEvent[] = [
+    const missingEvidenceDetails = {
+      noAttachedDocuments: !hasActualDoc,
+      noPresumptions: true,
+      evidenceNotInspected: !hasActualDoc,
+    };
+
+    const timelineNotes = hasDate ? 'تم رصد تاريخ موثق واحد في المستند المقدم.' : 'الخط الزمني لا يحتوي على أحداث مؤرخة؛ وتاريخ إبرام العقد وسداد المقدم تتطلب التحديد بالأدلة خارج الخط الزمني.';
+
+    const timeline: TimelineEvent[] = hasDate ? [
       {
-        date: 'غير محدد في المستندات',
-        description: 'تاريخ إبرام العقد المزعوم',
-        source: 'ادعاء مرسل',
-        verification: 'UNVERIFIED',
-        contradictionNote: 'لا يوجد تاريخ مثبت لعدم تقديم العقد.',
-      },
-    ];
+        date: '2026-01-01',
+        description: 'تاريخ ثابت بمستند العقد المقدم',
+        source: 'مستند العقد المقدم',
+        verification: 'VERIFIED',
+      }
+    ] : [];
 
     const positions: PartyPosition[] = [
       {
         partyName: 'المدعي',
-        demands: ['المطالبة برد المقدم والتعويض'],
-        claims: ['إبرام تعاقد وسداد مقدم'],
-        denials: [],
-        defenses: [],
-        evidenceOffered: ['أقوال مرسلة دون مستندات'],
-        unansweredPoints: ['إثبات انعقاد الرابطة العقدية'],
+        statements: ['ادعاء وجود عقد', 'ادعاء سداد مقدم'],
+        submittedDocuments: hasActualDoc ? ['عقد اتفاق'] : [],
+        submittedPresumptions: [],
+        inspectedEvidence: hasActualDoc ? ['عقد اتفاق'] : [],
       },
       {
         partyName: 'المدعى عليه',
-        demands: ['رفض الدعوى لعدم الإثبات'],
-        claims: ['عدم وجود أي تعاقد أو تعامل سابق'],
-        denials: ['إنكار التعاقد وإنكار استلام أي مبالغ'],
-        defenses: ['الدفع بجهل الدعوى وعدم وجود دليل كتابي'],
-        evidenceOffered: [],
-        unansweredPoints: [],
+        statements: ['إنكار التعاقد', 'إنكار السداد'],
+        submittedDocuments: [],
+        submittedPresumptions: [],
+        inspectedEvidence: [],
       },
     ];
 
+    const burdenOfProofAllocation = domain === 'commercial' 
+      ? 'في المعاملات التجارية: تسري حرية الإثبات بكافة الطرق (بما فيها البينة والقرائن والدفاتر التجارية) بغض النظر عن قيمة التصرف، مع بقاء عبء إثبات الواقعة المنشئة للحق على المدعي.'
+      : 'في المعاملات المدنية: يخضع الإثبات لقواعد النصاب القانوني؛ فالالتزامات التي تزيد قيمتها على النصاب تتطلب دليلاً كتابياً، ما لم يوجد مبدأ ثبوت بالكتابة أو استحالة أدبية أو مادية، مع بقاء عبء إثبات الواقعة المنشئة للحق على المدعي (البينة على من ادعى).';
+
     const analysis: MultiStageAnalysis = {
-      legalRelationship: 'علاقة تعاقدية مدنية أو تجارية متنازع على أصل وجودها ذاته.',
+      legalRelationship: domain === 'commercial' ? 'علاقة تجارية مدعاة (تخضع لقواعد الإثبات التجارية المرنة وحرية الإثبات).' : 'علاقة مدنية مدعاة (تخضع لقواعد الإثبات المدنية وقيمة التصرف).',
+      domainContext: domain === 'commercial' ? 'قطاع تجاري' : 'قطاع مدني',
+      burdenOfProofAllocation,
       essentialFacts: [
-        'اثبات وجود الرابطة العقدية (المادة 147 من القانون المدني تتطلب قيام العقد صحيحاً).',
-        'إثبات واقعة دفع المقدم (عبء الإثبات على المدعي طبقاً لقواعد الإثبات العامة).',
+        'اثبات الواقعة المنشئة للحق (التعاقد وأثره المالي).',
       ],
       proofElements: [
-        'دليل كتابي معتبر قانوناً لإثبات التعاقد والسداد (إذا تجاوز النص النصاب القانوني للاستشهادات بالشهادة).',
+        domain === 'commercial' 
+          ? 'حرية الإثبات بكافة الطرق المقترحة قانوناً في التجارة.' 
+          : 'الأدلة الكتابية أو ما يعادلها قانوناً بحسب قيمة التصرف والاستثناءات المنطبقة.',
       ],
       legalIssues: [
-        'مدى جواز الإثبات بالبينة في الالتزامات التعاقدية عند إنكار الخصم.',
-      ],
-      possibleAlternatives: [
-        'رفض الدعوى لعدم الإثبات إذا عجز المدعي عن تقديم الدليل المادي.',
-        'إحالة الدعوى للتحقيق أو توجيه اليمين المتممة في ضوء سلطة القاضي التقديرية وضوابط الإثبات.',
+        'توزيع عبء الإثبات بين المدعي (مُثبت الواقعة المنشئة للحق) والمدعى عليه (المتمسك بالأصل وهو براءة الذمة).',
       ],
       blockingObstacles: [
-        'غياب العقد المكتوب وعدم وجود إيصال سداد ينفي الوصول إلى نتيجة نهائية لصالح المدعي.',
+        hasActualDoc ? 'وجود العقد يزيل عقبة الانعقاد، ويتبقى إثبات واقعة السداد.' : 'عدم وجود مستندات مرفقة وعدم التحقق من الأدلة يترك الدعوى بلا سند إثباتي كافٍ حالياً.',
       ],
       verifiedSources: [
-        'المادة 147 من القانون المدني المصري (العقد شريعة المتعاقدين في حدود القانون).',
+        'أحكام عبء الإثبات وقواعد الإثبات في المواد المدنية والتجارية المصرية.',
       ],
+      preliminaryAssessment: {
+        contractStatus: hasActualDoc ? 'ثابت بمستند مؤيد' : 'غير ثابت لعدم وجود مستندات مرفقة',
+        paymentStatus: 'غير ثابت لعدم تقديم إيصال سداد أو قرائن مادية',
+        noticeStatus: 'غير معلوم لعدم توافر بيانات الإخطار',
+        intentStatus: 'استنتاج غير مدعوم',
+        finalSummary: `التقييم الأولي وفق البيانات المتاحة (${domain === 'commercial' ? 'تجاري' : 'مدني'}): ${hasActualDoc ? 'ثبت العقد بمستند، ويتبقى إثبات واقعة السداد.' : 'لا يمكن حسم الاستحقاق لغياب المستندات ومراعاة أن عبء الإثبات يقع على المدعي.'}`,
+      },
     };
 
-    return { facts, evidence, timeline, positions, analysis };
+    return {
+      facts,
+      existingEvidence,
+      missingEvidenceDetails,
+      timelineNotes,
+      timeline,
+      positions,
+      analysis,
+    };
   }
 }

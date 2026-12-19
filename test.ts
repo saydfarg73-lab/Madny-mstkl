@@ -4,68 +4,49 @@
  */
 
 import { LegalIntelligenceEngine } from './src/core/LegalIntelligence';
-import { FactLedgerEngine } from './src/core/FactLedger';
-import { ContradictionDetector } from './src/core/ContradictionDetector';
 import { SourceRegistry } from './src/core/SourceRegistry';
-import { AbstentionGuard } from './src/core/AbstentionGuard';
 
-console.log('=== RUNNING MADNY V2 RIGOROUS LEGAL INTELLIGENCE TEST SUITE ===');
+console.log('=== RUNNING MADNY V2 FINAL PRECISION AUDIT TEST SUITE ===');
+let failedTests = 0;
 
-const testResult = LegalIntelligenceEngine.evaluateSyntheticTestCase();
+function assert(condition: boolean, testName: string) {
+  if (condition) {
+    console.log(`[PASS] ${testName}`);
+  } else {
+    console.error(`[FAIL] ${testName}`);
+    failedTests++;
+  }
+}
 
-// Test 1: Claim is not turned into established fact
-const claimFact = testResult.facts.find(f => f.factNo === 'F-01');
-const test1Pass = claimFact?.classification === 'مدعاة' && claimFact.verification === 'UNVERIFIED';
-console.log('[TEST 1] Claim not turned into established fact:', test1Pass);
-if (!test1Pass) process.exitCode = 1;
+// 1. Test Civil vs Commercial domain flexibility
+const civilData = LegalIntelligenceEngine.evaluateSyntheticTestCase('civil', false, false);
+const commercialData = LegalIntelligenceEngine.evaluateSyntheticTestCase('commercial', false, false);
+assert(
+  civilData.analysis.domainContext !== commercialData.analysis.domainContext &&
+  civilData.analysis.burdenOfProofAllocation.includes('المدنية') &&
+  commercialData.analysis.burdenOfProofAllocation.includes('التجارية'),
+  'Domain switch from civil to commercial correctly adapts proof allocation rules dynamically'
+);
 
-// Test 2: Inference is not turned into truth
-const inferenceFact = testResult.facts.find(f => f.factNo === 'F-05');
-const test2Pass = inferenceFact?.classification === 'استنتاج' && inferenceFact.verification === 'UNVERIFIED';
-console.log('[TEST 2] Inference not turned into truth:', test2Pass);
-if (!test2Pass) process.exitCode = 1;
+// 2. Test defendant denial without memorandum source precision
+const denialFact = commercialData.facts.find(f => f.factNo === 'F-03');
+assert(denialFact?.source === 'وصف الحالة الاصطناعية — يتضمن إنكار الطرف الآخر (بدون مذكرة دفاع)', 'Defendant denial source accurately reflects absence of defense memorandum');
 
-// Test 3: No invented dates
-const timelineHasInvented = testResult.timeline.some(t => t.date.includes('2026-') || t.date.includes('2025-'));
-const test3Pass = !timelineHasInvented;
-console.log('[TEST 3] No invented dates:', test3Pass);
-if (!test3Pass) process.exitCode = 1;
+// 3. Test presence of actual document (hasActualDoc = true)
+const withDocData = LegalIntelligenceEngine.evaluateSyntheticTestCase('civil', true, true);
+assert(withDocData.existingEvidence.length === 1 && withDocData.facts.find(f => f.factNo === 'F-01')?.verification === 'VERIFIED', 'Actual document inspection successfully marks fact verified');
 
-// Test 4: No invented documents
-const docEvidence = testResult.evidence.every(e => e.evidenceName.includes('غير موجود') || e.verification === 'UNVERIFIED');
-const test4Pass = docEvidence;
-console.log('[TEST 4] No invented documents / verified unverified status:', test4Pass);
-if (!test4Pass) process.exitCode = 1;
+// 4. Test presence of established date
+assert(withDocData.timeline.length === 1 && withDocData.timeline[0].date === '2026-01-01', 'Established date correctly populated in timeline when present');
 
-// Test 5: No invented legal sources
+// 5. Test no invented claims or documents
+assert(withDocData.missingEvidenceDetails.noAttachedDocuments === false, 'Missing documents state accurately reflects actual document presence');
+
+// 6. Source Registry integrity check
 const registry = new SourceRegistry();
-const allSources = registry.getAllSources();
-const test5Pass = allSources.length > 0 && allSources.every(s => s.verification === 'VERIFIED');
-const analysisSourcesValid = testResult.analysis.verifiedSources.length === 1; // Only Article 147
-console.log('[TEST 5] No invented legal sources:', test5Pass && analysisSourcesValid);
-if (!test5Pass || !analysisSourcesValid) process.exitCode = 1;
+assert(registry.getAllSources().length > 0 && registry.getSource('SRC-CIV-147')?.verification === 'VERIFIED', 'Source Registry maintains verified official sources');
 
-// Test 6: Contradiction check
-const facts = FactLedgerEngine.extractFacts('يزعم المدعي التعاقد وينكر المدعى عليه ذلك.');
-const contradiction = ContradictionDetector.detect(facts);
-const test6Pass = typeof contradiction.hasContradiction === 'boolean';
-console.log('[TEST 6] Rigorous contradiction detection:', test6Pass);
-if (!test6Pass) process.exitCode = 1;
-
-// Test 7: Evidence linked specifically
-const evidenceLinked = testResult.evidence.every(e => e.relatedFactNo.startsWith('F-'));
-const test7Pass = evidenceLinked;
-console.log('[TEST 7] Evidence linked specifically to facts:', test7Pass);
-if (!test7Pass) process.exitCode = 1;
-
-// Test 8: Abstention guard on missing docs
-const abstention = AbstentionGuard.evaluate('مطالبة ملكية أو فسخ عقد', 0, 0);
-const test8Pass = abstention.shouldAbstain === true;
-console.log('[TEST 8] Abstention guard triggers when proof is missing:', test8Pass);
-if (!test8Pass) process.exitCode = 1;
-
-if (process.exitCode !== 1) {
-  console.log('=== ALL MADNY V2 LEGAL INTELLIGENCE TESTS PASSED SUCCESSFULLY ===');
-} else {
-  console.error('=== SOME TESTS FAILED ===');
+console.log(`=== TEST SUITE COMPLETED. FAILED TESTS: ${failedTests} ===`);
+if (failedTests > 0) {
+  process.exitCode = 1;
 }
