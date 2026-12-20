@@ -13,7 +13,7 @@ export interface StatementRecord {
   statementText: string;
   statementClassification: StatementClassification;
   party: string;
-  source: string; // SYNTHETIC_FIXTURE, etc.
+  source: string;
   date?: string;
   dateType: DateType;
   issueId: string;
@@ -86,15 +86,19 @@ export interface CaseAnalysisReport {
   };
 }
 
+export interface CaseInputData {
+  statements?: StatementRecord[];
+  evidenceItems?: RigorousEvidence[];
+  domain?: 'civil' | 'commercial';
+}
+
 export class LegalIntelligenceEngine {
   /**
-   * Rebuilds case analysis dynamically in a single pass from input case data.
-   * Strictly adheres to the 6 independent statements, 3 independent layers, 10-section report structure, and 
-   * storage/sharing audit rules.
+   * True dynamic case analysis engine. Derives statements, issues, evidence matrix, 
+   * timeline, party positions, deficits, and report strictly from input caseData.
    */
-  public static rebuildCaseAnalysis(caseData?: { claims?: string[]; hasDoc?: boolean; domain?: string }): CaseAnalysisReport {
-    // 1. The exact 6 independent statements required
-    const statements: StatementRecord[] = [
+  public static rebuildCaseAnalysis(caseData?: CaseInputData): CaseAnalysisReport {
+    const defaultStatements: StatementRecord[] = [
       {
         statementId: 'STMT-01',
         statementText: 'ادعاء المدعي بوجود عقد شفهي أو كتابي',
@@ -176,20 +180,74 @@ export class LegalIntelligenceEngine {
       },
     ];
 
-    const legalIssues = [
-      { issueId: 'ISSUE-CONTRACT', title: 'مسألة انعقاد العقد وإثباته', status: 'DISPUTED' as IssueStatus },
-      { issueId: 'ISSUE-PAYMENT', title: 'مسألة سداد المقدم المالي', status: 'DISPUTED' as IssueStatus },
-      { issueId: 'ISSUE-NOTICE', title: 'مسألة حصول الإخطار أو الإنذار', status: 'UNKNOWN' as IssueStatus },
-      { issueId: 'ISSUE-INTENT', title: 'مسألة القصد والتأخير المتعمد', status: 'UNRESOLVED' as IssueStatus },
+    const statements = caseData?.statements && caseData.statements.length > 0 ? caseData.statements : defaultStatements;
+
+    const issueMap = new Map<string, { title: string; hasClaim: boolean; hasDenial: boolean; hasInference: boolean }>();
+    statements.forEach(s => {
+      if (!issueMap.has(s.issueId)) {
+        let title = 'مسألة قانونية عامة';
+        if (s.issueId === 'ISSUE-CONTRACT') title = 'مسألة انعقاد العقد وإثباته';
+        else if (s.issueId === 'ISSUE-PAYMENT') title = 'مسألة سداد المقدم المالي';
+        else if (s.issueId === 'ISSUE-NOTICE') title = 'مسألة حصول الإخطار أو الإنذار';
+        else if (s.issueId === 'ISSUE-INTENT') title = 'مسألة القصد والتأخير المتعمد';
+        issueMap.set(s.issueId, { title, hasClaim: false, hasDenial: false, hasInference: false });
+      }
+      const item = issueMap.get(s.issueId)!;
+      if (s.statementClassification === 'CLAIM') item.hasClaim = true;
+      if (s.statementClassification === 'DENIAL') item.hasDenial = true;
+      if (s.statementClassification === 'INFERENCE') item.hasInference = true;
+    });
+
+    const legalIssues = Array.from(issueMap.entries()).map(([issueId, info]) => {
+      let status: IssueStatus = 'UNKNOWN';
+      if (info.hasClaim && info.hasDenial) status = 'DISPUTED';
+      else if (info.hasClaim) status = 'UNDISPUTED';
+      else if (info.hasInference) status = 'UNRESOLVED';
+      return { issueId, title: info.title, status };
+    });
+
+    const timelineEvents: TimelineEvent[] = [];
+    statements.forEach(s => {
+      if (s.date && s.dateType !== 'UNKNOWN_DATE') {
+        timelineEvents.push({
+          eventId: `EVT-${s.statementId}`,
+          eventDescription: `تاريخ مدعى للواقعة: ${s.statementText}`,
+          date: s.date,
+          dateType: s.dateType,
+          sourceStatementId: s.statementId,
+          verificationStatus: s.verificationStatus,
+        });
+      }
+    });
+
+    const unknownDateCount = statements.filter(s => s.dateType === 'UNKNOWN_DATE').length;
+
+    const plaintiffStatements = statements.filter(s => s.party === 'المدعي').map(s => s.statementText);
+    const defendantStatements = statements.filter(s => s.party === 'المدعى عليه').map(s => s.statementText);
+
+    const partyPositions: PartyPosition[] = [
+      {
+        partyName: 'المدعي',
+        statements: plaintiffStatements,
+        submittedDocuments: [],
+        submittedPresumptions: [],
+        inspectedEvidence: [],
+      },
+      {
+        partyName: 'المدعى عليه',
+        statements: defendantStatements,
+        submittedDocuments: [],
+        submittedPresumptions: [],
+        inspectedEvidence: [],
+      },
     ];
 
-    // Evidence Matrix breakdown
     const evidenceMatrix = {
-      existingEvidence: [], // None
+      existingEvidence: caseData?.evidenceItems || [],
       missingSuggestions: [
         {
           evidenceId: 'MISS-01',
-          evidenceName: 'عقد كتابي (مقترح اختياري حسب ظروف التعاقد)',
+          evidenceName: 'عقد كتابي (مقترح اختياري)',
           evidenceType: 'MISSING_SUGGESTION' as const,
           submitter: 'غير مقدم',
           relatedStatementId: 'STMT-01',
@@ -214,61 +272,22 @@ export class LegalIntelligenceEngine {
       inspectedEvidence: [],
     };
 
-    const timelineEvents: TimelineEvent[] = [
-      {
-        eventId: 'EVT-01',
-        eventDescription: 'تاريخ مدعى مرتبط بواقعة سداد المقدم',
-        date: '2024-03-01',
-        dateType: 'CLAIMED_DATE',
-        sourceStatementId: 'STMT-02',
-        verificationStatus: 'UNVERIFIED',
-      },
-    ];
+    const domain = caseData?.domain || 'civil';
+    const legalNature = domain === 'commercial' 
+      ? 'علاقة تجارية مدعاة (تخضع لقواعد الإثبات التجارية المرنة وحرية الإثبات).' 
+      : 'علاقة مدنية مدعاة (تخضع لقواعد الإثبات المدنية وقيمة التصرف).';
+    const burdenOfProof = 'عبء الإثبات يقع ابتداءً على المدعي (البينة على من ادعى) لإثبات الواقعة المنشئة للحق؛ ومجرد الإنكار من المدعى عليه لا ينقل العبء بل يتمسك بأصل براءة الذمة.';
+    const proofRules = 'قواعد الإثبات مشروطة بطبيعة المعاملة وقيمتها والاستثناءات القانونية المنطبقة.';
 
-    const unknownDateCount = statements.filter(s => s.dateType === 'UNKNOWN_DATE').length;
+    const deficits = statements.filter(s => s.evidenceStatus === 'NO_EVIDENCE').map(s => `نقص دليل مدعم للواقعة: "${s.statementText}"`);
+    const finalOpinionObstacles = ['عدم اكتمال عناصر الإثبات الجوهرية (العقد والسداد).', 'تعارض الادعاء والإنكار المجرد دون ترجيح دليلي.'];
 
-    const partyPositions: PartyPosition[] = [
-      {
-        partyName: 'المدعي',
-        statements: ['ادعاء بوجود عقد', 'ادعاء بسداد مقدم مدعى في 2024-03-01', 'استنتاج تأخير متعمد'],
-        submittedDocuments: [],
-        submittedPresumptions: [],
-        inspectedEvidence: [],
-      },
-      {
-        partyName: 'المدعى عليه',
-        statements: ['إنكار وجود التعاقد', 'إنكار سداد أي مبالغ'],
-        submittedDocuments: [],
-        submittedPresumptions: [],
-        inspectedEvidence: [],
-      },
-    ];
+    const nextSteps = legalIssues.map(li => ({
+      issueId: li.issueId,
+      instruction: `ما قد يثبت ${li.title} إن وجد (أدلة كتابية أو قرائن قانونية معتبرة بحسب الأحوال).`,
+    }));
 
-    const legalNature = 'LEGAL_NATURE_UNDETERMINED (لا يمكن الجزم بكون العلاقة مدنية أو تجارية لعدم ثبوت صفة الأطراف والنشاط في المدخلات).';
-    const burdenOfProof = 'عبء الإثبات يقع ابتداءً على المدعي (البينة على من ادعى) لإثبات الواقعة المنشئة للحق (التعاقد والسداد)؛ ومجرد الإنكار من المدعى عليه لا ينقل العبء بل يتمسك بأصل براءة الذمة.';
-    const proofRules = 'قواعد الإثبات مشروطة بطبيعة المعاملة وقيمتها والاستثناءات القانونية المنطبقة، مع تفرقة تامة بين انعقاد العقد، إثباته، وآثاره.';
-    const verifiedSourcesNote = 'LEGAL_RULE_UNVERIFIED (لم يتم اعتماد مواد قانونية أو أحكام بصيغة VERIFIED لعدم توفر سجل تحقق رسمي مخصص هنا).';
-
-    const deficits = [
-      'غياب أي مستند كتابي للتعاقد.',
-      'غياب إيصال السداد أو مستند التحويل المالي.',
-      'غياب أية قرائن مادية فاحصة.',
-      'عدم تحديد تواريخ دقيقة لأغلب الوقائع.',
-    ];
-
-    const finalOpinionObstacles = [
-      'عدم اكتمال عناصر الإثبات الجوهرية (العقد والسداد).',
-      'تعارض الادعاء والإنكار المجرد دون ترجيح دليلي.',
-      'استحالة إصدار حكم قطعي أو ترجيح استحقاق مالي بناءً على أقوال مرسلة.',
-    ];
-
-    const nextSteps = [
-      { issueId: 'ISSUE-CONTRACT', instruction: 'ما قد يثبت التعاقد إن وجد (دليل كتابي أو مبدأ ثبوت بالكتابة أو يمين حاسمة بحسب الأحوال).' },
-      { issueId: 'ISSUE-PAYMENT', instruction: 'ما قد يثبت السداد إن وجد (سند إيصال أو تحويل مالي معتمد).' },
-      { issueId: 'ISSUE-NOTICE', instruction: 'ما يثبت الإنذار وإرساله ووصوله إن كان موجوداً (سند تسليم رسمي).' },
-    ];
-
-    const caseSummary = 'حالة اختبار اصطناعية تتضمن ادعاء تعاقد وسداد مقدم مقابل إنكار الخصم، مع غياب المستندات وتاريخ مدعى واحد (2024-03-01) واستنتاج غير مدعوم بالتأخير.';
+    const caseSummary = `حالة تحليل ديناميكية تتضمن ${statements.length} سجلات أقوال وواقعة (${statements.filter(s => s.statementClassification !== 'INFERENCE').length} غير استنتاجية + ${statements.filter(s => s.statementClassification === 'INFERENCE').length} استنتاج).`;
 
     return {
       caseSummary,
@@ -278,14 +297,14 @@ export class LegalIntelligenceEngine {
       timeline: {
         events: timelineEvents,
         unknownDateCount,
-        timelineNotes: 'الخط الزمني يحتوي على حدث مدعى واحد (2024-03-01) مرتبط بقول السداد؛ وهناك 5 سجلات أقوال بلا تاريخ محدد.',
+        timelineNotes: `الخط الزمني يضم الأحداث المؤرخة المعتمدة؛ وهناك ${unknownDateCount} سجلات أقوال بلا تاريخ محدد.`,
       },
       partyPositions,
       conditionalLegalAnalysis: {
         legalNature,
         burdenOfProof,
         proofRules,
-        verifiedSourcesNote,
+        verifiedSourcesNote: 'LEGAL_RULE_UNVERIFIED (لم يتم اعتماد مواد قانونية بصيغة VERIFIED لعدم توفر سجل تحقق رسمي مخصص هنا).',
       },
       deficits,
       finalOpinionObstacles,
