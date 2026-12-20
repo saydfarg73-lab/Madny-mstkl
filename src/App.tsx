@@ -11,7 +11,7 @@ import {
   Layers,
   FileCheck
 } from 'lucide-react';
-import { LegalIntelligenceEngine } from './core/LegalIntelligence';
+import { LegalIntelligenceEngine, CaseAnalysisReport } from './core/LegalIntelligence';
 
 interface CaseItem {
   id: string;
@@ -31,13 +31,13 @@ interface CaseItem {
 export default function App() {
   const [activeTab, setActiveTab] = useState<'home' | 'general' | 'special' | 'office' | 'laws' | 'synthetic'>('synthetic');
   const [generalMessages, setGeneralMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string; timestamp: string }>>([
-    { role: 'assistant', content: 'أهلاً بك. أنا عبقرينو — الأستاذ المدني والتجاري. سجلات القضايا مشتركة وتحت التدقيق المهني.', timestamp: new Date().toLocaleTimeString('ar-EG') }
+    { role: 'assistant', content: 'أهلاً بك. أنا عبقرينو — الأستاذ المدني والتجاري. التخزين محلي (PERSISTENCE_UNVERIFIED) والمشاركة غير معتمدة (SHARING_UNVERIFIED).', timestamp: new Date().toLocaleTimeString('ar-EG') }
   ]);
   const [generalInput, setGeneralInput] = useState<string>('');
   const [cases, setCases] = useState<CaseItem[]>([]);
   const [currentCaseId, setCurrentCaseId] = useState<string | null>(null);
 
-  const syntheticData = LegalIntelligenceEngine.evaluateSyntheticTestCase('civil', false, false);
+  const report: CaseAnalysisReport = LegalIntelligenceEngine.rebuildCaseAnalysis();
 
   useEffect(() => {
     const savedCases = localStorage.getItem('madny_cases');
@@ -51,8 +51,8 @@ export default function App() {
       }
     } else {
       const defaultCase: CaseItem = {
-        id: 'CASE-SYNTHETIC-AUDIT',
-        title: 'حالة اختبار اصطناعية (التدقيق النهائي): عبء الإثبات وقواعد الإثبات',
+        id: 'CASE-MADNY-V2-CLOSURE',
+        title: 'حالة اختبار اصطناعية (الإغلاق النهائي للعيوب)',
         clientName: 'مدعي اصطناعي',
         opposingParty: 'مدعى عليه اصطناعي',
         domain: 'civil',
@@ -60,24 +60,24 @@ export default function App() {
         createdDate: new Date().toLocaleDateString('ar-EG'),
         lastUpdated: new Date().toLocaleTimeString('ar-EG'),
         messages: [
-          { role: 'assistant', content: 'تحذير: السجلات مشتركة. الاستشارة الخاصة مغلقة تماماً.', timestamp: new Date().toLocaleTimeString('ar-EG') }
+          { role: 'assistant', content: 'تحذير: التخزين محلي على الجهاز (PERSISTENCE_UNVERIFIED). الاستشارة الخاصة مغلقة تماماً.', timestamp: new Date().toLocaleTimeString('ar-EG') }
         ],
         documents: [],
         parties: [{ name: 'المدعي', role: 'مدعي' }, { name: 'المدعى عليه', role: 'مدعى عليه' }],
         reminders: []
       };
       setCases([defaultCase]);
-      setCurrentCaseId('CASE-SYNTHETIC-AUDIT');
+      setCurrentCaseId('CASE-MADNY-V2-CLOSURE');
     }
   }, []);
 
   return (
     <div className="min-h-screen text-[#F5E5BD] bg-[#24140f] font-sans flex flex-col selection:bg-[#D4AF37] selection:text-[#24140f]" dir="rtl">
       
-      {/* Shared Records Warning Banner */}
+      {/* Storage Audit Warning Banner */}
       <div className="bg-amber-950/90 border-b border-amber-600/50 px-4 py-2 text-center text-xs text-amber-200 font-bold flex items-center justify-center gap-2">
         <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
-        <span>تحذير تنظيمي: السجلات مشتركة وتحت التدقيق المهني الصارم. لا تستخدم بيانات قضايا حقيقية.</span>
+        <span>تدقيق التخزين: التخزين محلي على الجهاز (PERSISTENCE_UNVERIFIED) والمشاركة غير معتمدة (SHARING_UNVERIFIED). لا تستخدم بيانات سرية حقيقية.</span>
       </div>
 
       {/* Top Header */}
@@ -88,16 +88,16 @@ export default function App() {
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-[#F5E5BD] whitespace-nowrap">
-              عبقرينو — الأستاذ المدني والتجاري (Madny V2 - Final Precision Audit)
+              عبقرينو — الأستاذ المدني والتجاري (Madny V2 — Final Defect Closure)
             </h1>
-            <p className="text-xs text-[#E7C779]/80">عقل مدني وتجاري منظم — تخصيص عبء الإثبات وقواعد الإثبات المشروطة</p>
+            <p className="text-xs text-[#E7C779]/80">عقل مدني وتجاري منظم — تقرير تحليلي من 10 أقسام متكاملة</p>
           </div>
         </div>
 
         <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#F5E5BD]/80">
           <button onClick={() => setActiveTab('home')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap ${activeTab === 'home' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37] pb-1' : ''}`}>الرئيسية</button>
           <button onClick={() => setActiveTab('general')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap ${activeTab === 'general' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37] pb-1' : ''}`}>العامة</button>
-          <button onClick={() => setActiveTab('synthetic')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap text-[#E7C779] font-bold ${activeTab === 'synthetic' ? 'border-b-2 border-[#D4AF37] pb-1' : ''}`}>التحليل الاصطناعي (V2)</button>
+          <button onClick={() => setActiveTab('synthetic')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap text-[#E7C779] font-bold ${activeTab === 'synthetic' ? 'border-b-2 border-[#D4AF37] pb-1' : ''}`}>التقرير التحليلي (10 أقسام)</button>
           <button onClick={() => setActiveTab('special')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap opacity-60 ${activeTab === 'special' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37] pb-1' : ''}`}>الخاصة (مقفلة)</button>
           <button onClick={() => setActiveTab('office')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap ${activeTab === 'office' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37] pb-1' : ''}`}>المكتب</button>
           <button onClick={() => setActiveTab('laws')} className={`hover:text-[#D4AF37] transition-colors whitespace-nowrap ${activeTab === 'laws' ? 'text-[#D4AF37] font-bold border-b-2 border-[#D4AF37] pb-1' : ''}`}>القوانين</button>
@@ -109,7 +109,7 @@ export default function App() {
             className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#24140f] bg-[#D4AF37] hover:bg-[#E7C779] rounded-lg transition-all shadow"
           >
             <Layers className="w-4 h-4" />
-            <span>فحص الحالة الاصطناعية</span>
+            <span>عرض التقرير القانوني</span>
           </button>
         </div>
       </header>
@@ -118,13 +118,13 @@ export default function App() {
       <div className="flex lg:hidden bg-[#2B1914] border-b border-[#3A241B] px-2 py-2 overflow-x-auto gap-2 justify-around sticky top-[105px] z-30 shadow">
         <button onClick={() => setActiveTab('home')} className={`px-2.5 py-1 text-xs rounded ${activeTab === 'home' ? 'bg-[#3A241B] text-[#D4AF37] font-bold' : 'text-[#F5E5BD]/70'}`}>الرئيسية</button>
         <button onClick={() => setActiveTab('general')} className={`px-2.5 py-1 text-xs rounded ${activeTab === 'general' ? 'bg-[#3A241B] text-[#D4AF37] font-bold' : 'text-[#F5E5BD]/70'}`}>العامة</button>
-        <button onClick={() => setActiveTab('synthetic')} className={`px-2.5 py-1 text-xs rounded ${activeTab === 'synthetic' ? 'bg-[#3A241B] text-[#E7C779] font-bold' : 'text-[#F5E5BD]/70'}`}>التحليل الاصطناعي</button>
+        <button onClick={() => setActiveTab('synthetic')} className={`px-2.5 py-1 text-xs rounded ${activeTab === 'synthetic' ? 'bg-[#3A241B] text-[#E7C779] font-bold' : 'text-[#F5E5BD]/70'}`}>التقرير</button>
         <button onClick={() => setActiveTab('special')} className={`px-2.5 py-1 text-xs rounded opacity-50`}>الخاصة</button>
         <button onClick={() => setActiveTab('office')} className={`px-2.5 py-1 text-xs rounded ${activeTab === 'office' ? 'bg-[#3A241B] text-[#D4AF37] font-bold' : 'text-[#F5E5BD]/70'}`}>المكتب</button>
         <button onClick={() => setActiveTab('laws')} className={`px-2.5 py-1 text-xs rounded ${activeTab === 'laws' ? 'bg-[#3A241B] text-[#D4AF37] font-bold' : 'text-[#F5E5BD]/70'}`}>القوانين</button>
       </div>
 
-      <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full">
+      <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-8">
         
         {/* ================= TAB 1: HOME ================= */}
         {activeTab === 'home' && (
@@ -133,15 +133,15 @@ export default function App() {
               <div className="max-w-3xl space-y-6">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3A241B] border border-[#D4AF37]/40 text-xs font-medium text-[#E7C779]">
                   <Scale className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Madny V2 — Final Precision Audit</span>
+                  <span>Madny V2 — Final Defect Closure</span>
                 </div>
                 
                 <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight text-[#F5E5BD] leading-tight">
-                  تخصيص عبء الإثبات وقواعد الإثبات المشروطة
+                  إصلاحات هندسية شاملة — 6 سجلات مستقلة و10 أقسام للتقرير
                 </h2>
                 
                 <p className="text-base md:text-lg text-[#F5E5BD]/80 leading-relaxed">
-                  فصل دقيق بين الادعاء والإنكار ومواضع عبء الإثبات وفق طبيعة المعاملة المدنية أو التجارية، مع تحديد حالة الأدلة والمستندات بوضوح تام.
+                  تمت مراجعة وإصلاح محركات سجل الأقوال والوقائع، مصفوفة الأدلة، كشف التناقضات، وتدقيق التخزين والمشاركة.
                 </p>
 
                 <div className="pt-4 flex flex-wrap gap-4">
@@ -150,7 +150,7 @@ export default function App() {
                     className="px-6 py-3 rounded-xl bg-[#D4AF37] text-[#24140f] hover:bg-[#E7C779] font-bold text-sm transition-all shadow flex items-center gap-2"
                   >
                     <Layers className="w-4 h-4" />
-                    <span>عرض تحليل الحالة الاصطناعية (Final Precision Audit)</span>
+                    <span>عرض التقرير التحليلي من 10 أقسام</span>
                   </button>
                 </div>
               </div>
@@ -162,8 +162,8 @@ export default function App() {
         {activeTab === 'general' && (
           <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl shadow-xl flex flex-col h-[70vh] animate-fade-in">
             <div className="px-6 py-4 border-b border-[#3A241B] flex items-center justify-between bg-[#3A241B]/40 rounded-t-2xl">
-              <span className="font-bold text-base text-[#F5E5BD]">الاستشارة العامة — السجلات مشتركة</span>
-              <span className="text-xs text-amber-300">تحذير: لا تستخدم بيانات قضايا حقيقية</span>
+              <span className="font-bold text-base text-[#F5E5BD]">الاستشارة العامة — تخزين محلي (PERSISTENCE_UNVERIFIED)</span>
+              <span className="text-xs text-amber-300">تحذير: لا توجد اتصالات بخادم خارجي (DISCONNECTED)</span>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
@@ -191,7 +191,7 @@ export default function App() {
                   setGeneralMessages([
                     ...generalMessages,
                     { role: 'user', content: generalInput, timestamp: new Date().toLocaleTimeString('ar-EG') },
-                    { role: 'assistant', content: 'تنبيه: السجلات مشتركة. الاستشارة العامة تقدم توجيهات أولية فقط.', timestamp: new Date().toLocaleTimeString('ar-EG') }
+                    { role: 'assistant', content: 'تنبيه: التخزين محلي (PERSISTENCE_UNVERIFIED). الاستشارة العامة تقدم توجيهات أولية فقط.', timestamp: new Date().toLocaleTimeString('ar-EG') }
                   ]);
                   setGeneralInput('');
                 }}
@@ -203,145 +203,172 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= TAB 3: SYNTHETIC V2 ANALYSIS VIEW (FINAL PRECISION AUDIT) ================= */}
+        {/* ================= TAB 3: THE 10-SECTION REPORT (SYNTHETIC V2) ================= */}
         {activeTab === 'synthetic' && (
-          <div className="space-y-8 animate-fade-in">
-            <div className="bg-[#2B1914] border border-[#3A241B] p-6 rounded-2xl shadow">
-              <h2 className="text-xl font-bold text-[#F5E5BD] flex items-center gap-2">
-                <FileCheck className="w-5 h-5 text-[#D4AF37]" />
-                <span>نتائج تحليل الحالة الاصطناعية (Madny V2 — Final Precision Audit)</span>
-              </h2>
-              <p className="text-xs text-[#E7C779] mt-1">
-                توزيع عبء الإثبات على المدعي (الواقعة المنشئة للحق)، وقواعد الإثبات المشروطة بطبيعة المعاملة، وتوضيح حالة الأدلة والمستندات بدقة.
-              </p>
+          <div className="space-y-10 animate-fade-in">
+            <div className="bg-[#2B1914] border border-[#3A241B] p-6 rounded-2xl shadow flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-[#F5E5BD] flex items-center gap-2">
+                  <FileCheck className="w-5 h-5 text-[#D4AF37]" />
+                  <span>التقرير القانوني التحليلي (10 أقسام متكاملة — Madny V2)</span>
+                </h2>
+                <p className="text-xs text-[#E7C779] mt-1">
+                  تقرير مبني على إعادة بناء ديناميكية (`rebuildCaseAnalysis`) بدون تكرار أو دمج أقسام.
+                </p>
+              </div>
+              <div className="text-left text-[11px] font-mono text-[#E7C779]/80 bg-[#3A241B] p-3 rounded-xl border border-[#D4AF37]/30">
+                <div>التخزين: {report.auditMetadata.persistenceStatus}</div>
+                <div>المشاركة: {report.auditMetadata.sharingStatus}</div>
+                <div>النماذج: {report.auditMetadata.externalModelStatus}</div>
+              </div>
             </div>
 
-            {/* 1. Fact Ledger */}
-            <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-4">
-              <h3 className="text-base font-bold text-[#D4AF37]">1. سجل الوقائع الحقيقي (Fact Ledger) وتوزيع عبء الإثبات</h3>
+            {/* Section 1: Case Summary */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-2">
+              <h3 className="text-base font-bold text-[#D4AF37]">1. ملخص الحالة</h3>
+              <p className="text-sm text-[#F5E5BD]/90 bg-[#24140f] p-4 rounded-xl border border-[#3A241B]">
+                {report.caseSummary}
+              </p>
+            </section>
+
+            {/* Section 2: Statement & Fact Ledger */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-4">
+              <h3 className="text-base font-bold text-[#D4AF37]">2. سجل الأقوال والوقائع (6 سجلات مستقلة وثلاث طبقات)</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead>
                     <tr className="border-b border-[#3A241B] text-[#E7C779]">
-                      <th className="p-3">رقم</th>
-                      <th className="p-3">نص الواقعة</th>
-                      <th className="p-3">التصنيف</th>
-                      <th className="p-3">الطرف</th>
+                      <th className="p-3">المعرف</th>
+                      <th className="p-3">نص القول / الواقعة</th>
+                      <th className="p-3">تصنيف القول (Statement Classification)</th>
+                      <th className="p-3">حالة المسألة (Issue Status)</th>
+                      <th className="p-3">حالة الدليل (Evidence Status)</th>
                       <th className="p-3">المصدر</th>
-                      <th className="p-3">حالة التحقق</th>
-                      <th className="p-3">ملاحظات وعبء الإثبات</th>
+                      <th className="p-3">ملاحظات التدقيق</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#3A241B]/50">
-                    {syntheticData.facts.map((f) => (
-                      <tr key={f.factNo} className="hover:bg-[#3A241B]/30">
-                        <td className="p-3 font-mono text-[#D4AF37]">{f.factNo}</td>
-                        <td className="p-3 font-medium text-[#F5E5BD]">{f.statement}</td>
-                        <td className="p-3">
-                          <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${f.classification === 'ثابتة بمصدر' ? 'bg-green-950 text-green-300' : f.classification === 'متنازع عليها' ? 'bg-red-950 text-red-300' : 'bg-amber-950 text-amber-300'}`}>
-                            {f.classification}
-                          </span>
-                        </td>
-                        <td className="p-3">{f.party}</td>
-                        <td className="p-3">{f.source}</td>
-                        <td className="p-3 font-mono">{f.verification}</td>
-                        <td className="p-3 text-[#F5E5BD]/70">{f.notes}</td>
+                    {report.statements.map((s) => (
+                      <tr key={s.statementId} className="hover:bg-[#3A241B]/30">
+                        <td className="p-3 font-mono text-[#D4AF37]">{s.statementId}</td>
+                        <td className="p-3 font-medium text-[#F5E5BD]">{s.statementText}</td>
+                        <td className="p-3"><span className="px-2 py-0.5 rounded bg-[#3A241B] text-[#D4AF37] font-bold">{s.statementClassification}</span></td>
+                        <td className="p-3"><span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300">{s.issueStatus}</span></td>
+                        <td className="p-3"><span className="px-2 py-0.5 rounded bg-red-950 text-red-300">{s.evidenceStatus}</span></td>
+                        <td className="p-3">{s.source}</td>
+                        <td className="p-3 text-[#F5E5BD]/70">{s.auditNotes}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            </section>
 
-            {/* 2. Evidence Precision Breakdown */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
-                <h3 className="text-base font-bold text-[#D4AF37]">2. أ. المستندات المرفقة</h3>
-                <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] text-xs text-[#F5E5BD]/60 text-center">
-                  {syntheticData.missingEvidenceDetails.noAttachedDocuments ? 'لا توجد مستندات مرفقة.' : 'يوجد مستند مرفق تم فحصه.'}
-                </div>
-              </div>
-
-              <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
-                <h3 className="text-base font-bold text-[#D4AF37]">2. ب. القرائن المادية</h3>
-                <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] text-xs text-[#F5E5BD]/60 text-center">
-                  {syntheticData.missingEvidenceDetails.noPresumptions ? 'لا توجد قرائن مادية مقدمة.' : 'توجد قرائن مقدمة.'}
-                </div>
-              </div>
-
-              <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
-                <h3 className="text-base font-bold text-amber-400">2. ج. حالة فحص الأدلة</h3>
-                <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] text-xs text-amber-200 text-center">
-                  الأدلة لم يتم فحصها لعدم توافرها ماديًا بالملف.
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Timeline & Party Positions */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
-                <h3 className="text-base font-bold text-[#D4AF37]">3. الخط الزمني</h3>
-                <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] text-xs text-[#F5E5BD]/80 space-y-2">
-                  <p className="font-semibold text-amber-300">ملاحظة الخط الزمني:</p>
-                  <p>{syntheticData.timelineNotes}</p>
-                </div>
-              </div>
-
-              <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
-                <h3 className="text-base font-bold text-[#D4AF37]">4. مواقف الأطراف</h3>
-                <div className="space-y-4 text-xs">
-                  {syntheticData.positions.map((p, idx) => (
-                    <div key={idx} className="bg-[#24140f] p-3.5 rounded-xl border border-[#3A241B] space-y-1.5">
-                      <div className="font-bold text-[#D4AF37]">الطرف: {p.partyName}</div>
-                      <div>الأقوال: {p.statements.join(', ')}</div>
-                      <div>المستندات المقدمة: {p.submittedDocuments.length > 0 ? p.submittedDocuments.join(', ') : 'لا توجد'}</div>
+            {/* Section 3: Legal Issues & Status */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">3. المسائل القانونية وحالتها</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {report.legalIssues.map((li) => (
+                  <div key={li.issueId} className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-[#E7C779] text-[10px]">{li.issueId}</span>
+                      <div className="font-bold text-[#F5E5BD] mt-0.5">{li.title}</div>
                     </div>
-                  ))}
-                </div>
+                    <span className="px-2.5 py-1 rounded bg-[#3A241B] text-[#D4AF37] font-bold text-[11px]">{li.status}</span>
+                  </div>
+                ))}
               </div>
-            </div>
+            </section>
 
-            {/* 5 & 6. Burden of Proof & Preliminary Assessment */}
-            <div className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-4">
-              <h3 className="text-base font-bold text-[#D4AF37]">5 & 6. تخصيص عبء الإثبات والتقييم الأولي</h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs mb-4">
+            {/* Section 4: Evidence Matrix */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-4">
+              <h3 className="text-base font-bold text-[#D4AF37]">4. مصفوفة الأدلة (فصل صريح)</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-2">
-                  <div className="font-bold text-[#E7C779]">توزيع عبء الإثبات (الواقعة المنشئة للحق):</div>
-                  <p className="text-[#F5E5BD]/90">{syntheticData.analysis.burdenOfProofAllocation}</p>
+                  <div className="font-bold text-[#E7C779]">أ. أدلة موجودة فعلياً:</div>
+                  <div className="text-[#F5E5BD]/60">لا توجد أدلة مقدمة في هذه الحالة.</div>
                 </div>
                 <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-2">
-                  <div className="font-bold text-[#E7C779]">طبيعة المعاملة وقواعد الإثبات المشروطة:</div>
-                  <p className="text-[#F5E5BD]/90">{syntheticData.analysis.legalRelationship}</p>
+                  <div className="font-bold text-amber-400">ب. مستندات مقترحة مشروطة غير مقدمة:</div>
+                  <ul className="list-disc list-inside text-amber-200/90 space-y-1">
+                    {report.evidenceMatrix.missingSuggestions.map((m) => (
+                      <li key={m.evidenceId}>{m.evidenceName} ({m.notes})</li>
+                    ))}
+                  </ul>
                 </div>
               </div>
+            </section>
 
-              {/* Preliminary Assessment Box */}
-              <div className="bg-[#3A241B]/70 border border-[#D4AF37] p-5 rounded-2xl space-y-3">
-                <h4 className="font-bold text-base text-[#D4AF37]">التقييم الأولي وفق البيانات المتاحة:</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                  <div className="bg-[#24140f] p-3 rounded-xl border border-[#3A241B]">
-                    <div className="text-[#E7C779] font-bold">وجود العقد:</div>
-                    <div className="text-amber-300 font-semibold mt-1">{syntheticData.analysis.preliminaryAssessment.contractStatus}</div>
+            {/* Section 5: Timeline */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">5. الخط الزمني</h3>
+              <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] text-xs text-[#F5E5BD]/90 space-y-2">
+                <p>{report.timeline.timelineNotes}</p>
+                <div className="text-[#E7C779] font-bold">عدد السجلات بلا تاريخ محدد: {report.timeline.unknownDateCount} سجلات أقوال.</div>
+                {report.timeline.events.map((ev) => (
+                  <div key={ev.eventId} className="bg-[#3A241B] p-3 rounded-lg border border-[#D4AF37]/30 mt-2">
+                    <span className="font-mono text-[#D4AF37]">{ev.date}</span> ({ev.dateType}): {ev.eventDescription}
                   </div>
-                  <div className="bg-[#24140f] p-3 rounded-xl border border-[#3A241B]">
-                    <div className="text-[#E7C779] font-bold">واقعة السداد:</div>
-                    <div className="text-amber-300 font-semibold mt-1">{syntheticData.analysis.preliminaryAssessment.paymentStatus}</div>
+                ))}
+              </div>
+            </section>
+
+            {/* Section 6: Party Positions */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">6. مواقف الأطراف</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                {report.partyPositions.map((pp, idx) => (
+                  <div key={idx} className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-2">
+                    <div className="font-bold text-[#D4AF37]">الطرف: {pp.partyName}</div>
+                    <div>الأقوال المسجلة: {pp.statements.join(' · ')}</div>
                   </div>
-                  <div className="bg-[#24140f] p-3 rounded-xl border border-[#3A241B]">
-                    <div className="text-[#E7C779] font-bold">موقف الإنذار:</div>
-                    <div className="text-amber-300 font-semibold mt-1">{syntheticData.analysis.preliminaryAssessment.noticeStatus}</div>
-                  </div>
-                  <div className="bg-[#24140f] p-3 rounded-xl border border-[#3A241B]">
-                    <div className="text-[#E7C779] font-bold">القصد/التأخير المتعمد:</div>
-                    <div className="text-amber-300 font-semibold mt-1">{syntheticData.analysis.preliminaryAssessment.intentStatus}</div>
-                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Section 7: Conditional Legal Analysis */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">7. التحليل القانوني المشروط</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-1">
+                  <div className="font-bold text-[#E7C779]">طبيعة العلاقة القانونية:</div>
+                  <p className="text-[#F5E5BD]/90">{report.conditionalLegalAnalysis.legalNature}</p>
                 </div>
-                <div className="bg-[#24140f] p-4 rounded-xl border border-amber-600/40 text-xs text-amber-200 leading-relaxed font-bold">
-                  {syntheticData.analysis.preliminaryAssessment.finalSummary}
+                <div className="bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-1">
+                  <div className="font-bold text-[#E7C779]">توزيع عبء الإثبات:</div>
+                  <p className="text-[#F5E5BD]/90">{report.conditionalLegalAnalysis.burdenOfProof}</p>
                 </div>
               </div>
-            </div>
+            </section>
+
+            {/* Section 8: Deficits */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">8. النواقص</h3>
+              <ul className="list-disc list-inside text-xs text-[#F5E5BD]/90 bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-1">
+                {report.deficits.map((d, i) => <li key={i}>{d}</li>)}
+              </ul>
+            </section>
+
+            {/* Section 9: Final Opinion Obstacles */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">9. موانع الرأي النهائي</h3>
+              <ul className="list-disc list-inside text-xs text-amber-300 bg-[#24140f] p-4 rounded-xl border border-[#3A241B] space-y-1">
+                {report.finalOpinionObstacles.map((fo, i) => <li key={i}>{fo}</li>)}
+              </ul>
+            </section>
+
+            {/* Section 10: Next Steps */}
+            <section className="bg-[#2B1914] border border-[#3A241B] rounded-2xl p-6 shadow space-y-3">
+              <h3 className="text-base font-bold text-[#D4AF37]">10. الخطوة التالية</h3>
+              <div className="space-y-2 text-xs">
+                {report.nextSteps.map((ns) => (
+                  <div key={ns.issueId} className="bg-[#24140f] p-3.5 rounded-xl border border-[#3A241B]">
+                    <span className="font-mono text-[#D4AF37]">{ns.issueId}: </span>
+                    <span className="text-[#F5E5BD]/90">{ns.instruction}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 
@@ -349,7 +376,7 @@ export default function App() {
         {activeTab === 'office' && (
           <div className="space-y-6 animate-fade-in">
             <div className="bg-[#2B1914] border border-[#3A241B] p-6 rounded-2xl shadow">
-              <h2 className="text-xl font-bold text-[#F5E5BD]">المكتب — السجلات مشتركة</h2>
+              <h2 className="text-xl font-bold text-[#F5E5BD]">المكتب — تخزين محلي (PERSISTENCE_UNVERIFIED)</h2>
             </div>
           </div>
         )}
@@ -358,12 +385,12 @@ export default function App() {
         {activeTab === 'laws' && (
           <div className="space-y-6 animate-fade-in">
             <div className="bg-[#2B1914] border border-[#3A241B] p-6 rounded-2xl shadow">
-              <h2 className="text-xl font-bold text-[#F5E5BD]">المكتبة القانونية — المصادر الموثقة</h2>
+              <h2 className="text-xl font-bold text-[#F5E5BD]">المكتبة القانونية — المصادر</h2>
             </div>
             <div className="bg-[#2B1914] border border-[#3A241B] p-6 rounded-2xl space-y-2">
-              <div className="text-xs text-green-400 font-bold">VERIFIED</div>
-              <h3 className="font-bold text-[#F5E5BD]">قواعد عبء الإثبات في القانون المصري</h3>
-              <p className="text-sm text-[#F5E5BD]/80">"البينة على من ادعى واليمين على من أنكر، وتتحدد القواعد المشروطة بحسب طبيعة المعاملة مدنية كانت أم تجارية."</p>
+              <div className="text-xs text-amber-400 font-bold">LEGAL_RULE_UNVERIFIED</div>
+              <h3 className="font-bold text-[#F5E5BD]">قواعد عبء الإثبات</h3>
+              <p className="text-sm text-[#F5E5BD]/80">"البينة على من ادعى واليمين على من أنكر، وفق شروط الإثبات الموضوعية."</p>
             </div>
           </div>
         )}
@@ -374,14 +401,14 @@ export default function App() {
             <Lock className="w-12 h-12 text-red-400 mx-auto" />
             <h2 className="text-xl font-bold text-red-200">الاستشارة الخاصة مغلقة تماماً</h2>
             <p className="text-xs text-[#F5E5BD]/70 max-w-md mx-auto">
-              الاستشارة الخاصة مغلقة تماماً ولا يُسمح بفتحها أو تحصيل رسوم منها في هذه المرحلة.
+              الاستشارة الخاصة مغلقة تماماً ولا يُسمح بفتحها أو تحصيل رسوم منها.
             </p>
           </div>
         )}
       </main>
 
       <footer className="py-4 text-center text-xs text-amber-300/80 border-t border-[#3A241B] bg-[#2B1914]">
-        تحذير: السجلات مشتركة وتحت التدقيق المهني الصارم. الاستشارة الخاصة مغلقة تماماً.
+        تدقيق التخزين والمشاركة: PERSISTENCE_UNVERIFIED &amp; SHARING_UNVERIFIED. الاستشارة الخاصة مغلقة تماماً.
       </footer>
     </div>
   );

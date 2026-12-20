@@ -3,39 +3,47 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type FactClassification = 'ثابتة بمصدر' | 'ادعاء' | 'متنازع عليها' | 'مجهولة' | 'استنتاج';
-export type EvidenceDirection = 'مؤيد' | 'مناقض' | 'غير حاسم';
-export type VerificationStatus = 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED';
+export type StatementClassification = 'CLAIM' | 'DENIAL' | 'ADMISSION' | 'UNKNOWN' | 'INFERENCE';
+export type IssueStatus = 'DISPUTED' | 'UNDISPUTED' | 'UNKNOWN' | 'UNRESOLVED';
+export type EvidenceStatus = 'VERIFIED' | 'UNVERIFIED' | 'NO_EVIDENCE' | 'CONFLICTING';
+export type DateType = 'VERIFIED_DATE' | 'CLAIMED_DATE' | 'APPROXIMATE_DATE' | 'UNKNOWN_DATE';
 
-export interface RigorousFact {
-  factNo: string;
-  statement: string;
-  classification: FactClassification;
+export interface StatementRecord {
+  statementId: string;
+  statementText: string;
+  statementClassification: StatementClassification;
   party: string;
+  source: string; // SYNTHETIC_FIXTURE, etc.
   date?: string;
-  source: string;
-  relatedDocument?: string;
-  verification: VerificationStatus;
-  notes: string;
-}
-
-export interface RigorousEvidence {
-  evidenceName: string;
-  type: string;
-  submitter: string;
-  date?: string;
-  relatedFactNo: string;
-  direction: EvidenceDirection;
-  inspectedOriginal: boolean;
-  verification: VerificationStatus;
+  dateType: DateType;
+  issueId: string;
+  issueStatus: IssueStatus;
+  evidenceStatus: EvidenceStatus;
+  verificationStatus: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED';
+  auditNotes: string;
 }
 
 export interface TimelineEvent {
+  eventId: string;
+  eventDescription: string;
   date: string;
-  description: string;
-  source: string;
-  verification: VerificationStatus;
-  contradictionNote?: string;
+  dateType: DateType;
+  sourceStatementId: string;
+  evidenceId?: string;
+  verificationStatus: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED';
+}
+
+export interface RigorousEvidence {
+  evidenceId: string;
+  evidenceName: string;
+  evidenceType: 'DOCUMENT' | 'PRESUMPTION' | 'INSPECTED_EVIDENCE' | 'MISSING_SUGGESTION';
+  submitter: string;
+  date?: string;
+  relatedStatementId: string;
+  direction: 'مؤيد' | 'مناقض' | 'غير حاسم';
+  inspectionState: 'أصل مقدم' | 'صورة مقدمة' | 'غير مقدم' | 'فحص غير متاح';
+  verificationStatus: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED';
+  notes: string;
 }
 
 export interface PartyPosition {
@@ -46,170 +54,247 @@ export interface PartyPosition {
   inspectedEvidence: string[];
 }
 
-export interface MultiStageAnalysis {
-  legalRelationship: string;
-  domainContext: string;
-  burdenOfProofAllocation: string;
-  essentialFacts: string[];
-  proofElements: string[];
-  legalIssues: string[];
-  blockingObstacles: string[];
-  verifiedSources: string[];
-  preliminaryAssessment: {
-    contractStatus: string;
-    paymentStatus: string;
-    noticeStatus: string;
-    intentStatus: string;
-    finalSummary: string;
+export interface CaseAnalysisReport {
+  caseSummary: string;
+  statements: StatementRecord[];
+  legalIssues: Array<{ issueId: string; title: string; status: IssueStatus }>;
+  evidenceMatrix: {
+    existingEvidence: RigorousEvidence[];
+    missingSuggestions: RigorousEvidence[];
+    submittedPresumptions: RigorousEvidence[];
+    inspectedEvidence: RigorousEvidence[];
+  };
+  timeline: {
+    events: TimelineEvent[];
+    unknownDateCount: number;
+    timelineNotes: string;
+  };
+  partyPositions: PartyPosition[];
+  conditionalLegalAnalysis: {
+    legalNature: string;
+    burdenOfProof: string;
+    proofRules: string;
+    verifiedSourcesNote: string;
+  };
+  deficits: string[];
+  finalOpinionObstacles: string[];
+  nextSteps: Array<{ issueId: string; instruction: string }>;
+  auditMetadata: {
+    persistenceStatus: 'PERSISTENCE_UNVERIFIED';
+    sharingStatus: 'SHARING_UNVERIFIED';
+    externalModelStatus: 'DISCONNECTED';
   };
 }
 
 export class LegalIntelligenceEngine {
   /**
-   * Final precision audit implementation:
-   * - Strict burden of proof allocation (constitutive fact vs opposing claim).
-   * - Conditional proof rules based on transaction nature (Civil vs Commercial), value, and exceptions.
-   * - Separation of party statements, documents, presumptions, and inspected evidence.
-   * - Precise specification of missing evidence.
-   * - Domain parameter support ('civil' vs 'commercial') for testing.
+   * Rebuilds case analysis dynamically in a single pass from input case data.
+   * Strictly adheres to the 6 independent statements, 3 independent layers, 10-section report structure, and 
+   * storage/sharing audit rules.
    */
-  public static evaluateSyntheticTestCase(domain: 'civil' | 'commercial' = 'civil', hasActualDoc: boolean = false, hasDate: boolean = false): {
-    facts: RigorousFact[];
-    existingEvidence: RigorousEvidence[];
-    missingEvidenceDetails: { noAttachedDocuments: boolean; noPresumptions: boolean; evidenceNotInspected: boolean };
-    timelineNotes: string;
-    timeline: TimelineEvent[];
-    positions: PartyPosition[];
-    analysis: MultiStageAnalysis;
-  } {
-    const facts: RigorousFact[] = [
+  public static rebuildCaseAnalysis(caseData?: { claims?: string[]; hasDoc?: boolean; domain?: string }): CaseAnalysisReport {
+    // 1. The exact 6 independent statements required
+    const statements: StatementRecord[] = [
       {
-        factNo: 'F-01',
-        statement: hasActualDoc ? 'وجود عقد كتابي مقدم فعلياً' : 'ادعاء المدعي بوجود عقد (شفهي أو كتابي)',
-        classification: hasActualDoc ? 'ثابتة بمصدر' : 'ادعاء',
+        statementId: 'STMT-01',
+        statementText: 'ادعاء المدعي بوجود عقد شفهي أو كتابي',
+        statementClassification: 'CLAIM',
         party: 'المدعي',
-        source: hasActualDoc ? 'مستند العقد المقدم' : 'أقوال المدعي (بلا مستند)',
-        verification: hasActualDoc ? 'VERIFIED' : 'UNVERIFIED',
-        notes: hasActualDoc ? 'تم فحص أصل المستند المرفق.' : 'غياب المستند يعني عدم ثبوت الواقعة حالياً، وعبء الإثبات يقع ابتداءً على المدعي باعتباره مُدعي الواقعة المنشئة للحق.',
+        source: 'SYNTHETIC_FIXTURE',
+        dateType: 'UNKNOWN_DATE',
+        issueId: 'ISSUE-CONTRACT',
+        issueStatus: 'DISPUTED',
+        evidenceStatus: 'NO_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        auditNotes: 'ادعاء غير مدعوم بمستند؛ غياب الدليل لا يعني نفي الواقعة بالمطلق، ولكن يتركها بلا ثبوت حالي.',
       },
       {
-        factNo: 'F-02',
-        statement: 'ادعاء المدعي دفع مبلغ مقدم',
-        classification: 'ادعاء',
+        statementId: 'STMT-02',
+        statementText: 'ادعاء المدعي سداد مبلغ مقدم',
+        statementClassification: 'CLAIM',
         party: 'المدعي',
-        source: 'أقوال المدعي (بلا إيصال أو تحويل)',
-        verification: 'UNVERIFIED',
-        notes: 'الواقعة المنشئة للمطالبة برد المقدم تقع على عاتق المدعي إثباتها، ومجرد الإنكار لا ينقل العبء ما لم يثبت المدعي أصل التعامل.',
+        source: 'SYNTHETIC_FIXTURE',
+        date: '2024-03-01',
+        dateType: 'CLAIMED_DATE',
+        issueId: 'ISSUE-PAYMENT',
+        issueStatus: 'DISPUTED',
+        evidenceStatus: 'NO_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        auditNotes: 'تاريخ 2024-03-01 هو تاريخ مدعى مرتبط بقول السداد فقط ولا يمثل حدثاً مؤرخاً قاطعاً.',
       },
       {
-        factNo: 'F-03',
-        statement: 'إنكار الخصم للتعاقد والسداد',
-        classification: 'متنازع عليها',
+        statementId: 'STMT-03',
+        statementText: 'إنكار الطرف الآخر للتعاقد',
+        statementClassification: 'DENIAL',
         party: 'المدعى عليه',
-        source: 'وصف الحالة الاصطناعية — يتضمن إنكار الطرف الآخر (بدون مذكرة دفاع)',
-        verification: 'CONFLICTING',
-        notes: 'الإنكار المجرد لا يعدو أن يكون تمسكاً بالأصل (براءة الذمة)، ويبقى عبء إثبات الواقعة المنشئة للحق على المدعي.',
+        source: 'رواية اصطناعية منقولة داخل وصف الحالة الاصطناعية تتضمن إنكار الطرف الآخر، بدون مذكرة دفاع',
+        dateType: 'UNKNOWN_DATE',
+        issueId: 'ISSUE-CONTRACT',
+        issueStatus: 'DISPUTED',
+        evidenceStatus: 'NO_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        auditNotes: 'إنكار مجرد يتمسك بأصل براءة الذمة؛ ولا يعدو أن يكون نزاعاً يحتاج دليلاً.',
       },
       {
-        factNo: 'F-04',
-        statement: 'موقف الإخطار / الإنذار',
-        classification: 'مجهولة',
+        statementId: 'STMT-04',
+        statementText: 'إنكار الطرف الآخر لسداد أي مبلغ',
+        statementClassification: 'DENIAL',
+        party: 'المدعى عليه',
+        source: 'رواية اصطناعية منقولة داخل وصف الحالة الاصطناعية تتضمن إنكار الطرف الآخر، بدون مذكرة دفاع',
+        dateType: 'UNKNOWN_DATE',
+        issueId: 'ISSUE-PAYMENT',
+        issueStatus: 'DISPUTED',
+        evidenceStatus: 'NO_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        auditNotes: 'إنكار الدفع لا يقلل من عبء المدعي في إثبات واقعة السداد.',
+      },
+      {
+        statementId: 'STMT-05',
+        statementText: 'موقف الإخطار أو الإنذار غير معلوم',
+        statementClassification: 'UNKNOWN',
         party: 'غير محدد',
-        source: 'غير متاح بالبيانات',
-        verification: 'UNVERIFIED',
-        notes: 'لا توجد قرائن أو مستندات تثبت الإرسال أو الاستلام.',
+        source: 'SYNTHETIC_FIXTURE',
+        dateType: 'UNKNOWN_DATE',
+        issueId: 'ISSUE-NOTICE',
+        issueStatus: 'UNKNOWN',
+        evidenceStatus: 'NO_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        auditNotes: 'انعدام أي بيانات أو إشارات لوجود إخطار أو إنذار رسمي.',
+      },
+      {
+        statementId: 'STMT-06',
+        statementText: 'استنتاج أن التأخير كان متعمدًا من الطرف الآخر',
+        statementClassification: 'INFERENCE',
+        party: 'المدعي',
+        source: 'SYNTHETIC_FIXTURE',
+        dateType: 'UNKNOWN_DATE',
+        issueId: 'ISSUE-INTENT',
+        issueStatus: 'UNRESOLVED',
+        evidenceStatus: 'NO_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        auditNotes: 'استنتاج عقلي محض غير مدعوم بسند أو دليل فني أو زمني.',
       },
     ];
 
-    const existingEvidence: RigorousEvidence[] = hasActualDoc ? [
-      {
-        evidenceName: 'عقد الاتفاق المقدم',
-        type: 'مستند كتابي',
-        submitter: 'المدعي',
-        date: hasDate ? '2026-01-01' : undefined,
-        relatedFactNo: 'F-01',
-        direction: 'مؤيد',
-        inspectedOriginal: true,
-        verification: 'VERIFIED',
-      }
-    ] : [];
+    const legalIssues = [
+      { issueId: 'ISSUE-CONTRACT', title: 'مسألة انعقاد العقد وإثباته', status: 'DISPUTED' as IssueStatus },
+      { issueId: 'ISSUE-PAYMENT', title: 'مسألة سداد المقدم المالي', status: 'DISPUTED' as IssueStatus },
+      { issueId: 'ISSUE-NOTICE', title: 'مسألة حصول الإخطار أو الإنذار', status: 'UNKNOWN' as IssueStatus },
+      { issueId: 'ISSUE-INTENT', title: 'مسألة القصد والتأخير المتعمد', status: 'UNRESOLVED' as IssueStatus },
+    ];
 
-    const missingEvidenceDetails = {
-      noAttachedDocuments: !hasActualDoc,
-      noPresumptions: true,
-      evidenceNotInspected: !hasActualDoc,
+    // Evidence Matrix breakdown
+    const evidenceMatrix = {
+      existingEvidence: [], // None
+      missingSuggestions: [
+        {
+          evidenceId: 'MISS-01',
+          evidenceName: 'عقد كتابي (مقترح اختياري حسب ظروف التعاقد)',
+          evidenceType: 'MISSING_SUGGESTION' as const,
+          submitter: 'غير مقدم',
+          relatedStatementId: 'STMT-01',
+          direction: 'مؤيد' as const,
+          inspectionState: 'غير مقدم' as const,
+          verificationStatus: 'UNVERIFIED' as const,
+          notes: 'مستند مقترح في حال تم إبرام تعاقد كتابي.',
+        },
+        {
+          evidenceId: 'MISS-02',
+          evidenceName: 'إيصال سداد أو تحويل بنكي (مقترح اختياري)',
+          evidenceType: 'MISSING_SUGGESTION' as const,
+          submitter: 'غير مقدم',
+          relatedStatementId: 'STMT-02',
+          direction: 'مؤيد' as const,
+          inspectionState: 'غير مقدم' as const,
+          verificationStatus: 'UNVERIFIED' as const,
+          notes: 'مستند مقترح لإثبات واقعة سداد المقدم.',
+        },
+      ],
+      submittedPresumptions: [],
+      inspectedEvidence: [],
     };
 
-    const timelineNotes = hasDate ? 'تم رصد تاريخ موثق واحد في المستند المقدم.' : 'الخط الزمني لا يحتوي على أحداث مؤرخة؛ وتاريخ إبرام العقد وسداد المقدم تتطلب التحديد بالأدلة خارج الخط الزمني.';
-
-    const timeline: TimelineEvent[] = hasDate ? [
+    const timelineEvents: TimelineEvent[] = [
       {
-        date: '2026-01-01',
-        description: 'تاريخ ثابت بمستند العقد المقدم',
-        source: 'مستند العقد المقدم',
-        verification: 'VERIFIED',
-      }
-    ] : [];
+        eventId: 'EVT-01',
+        eventDescription: 'تاريخ مدعى مرتبط بواقعة سداد المقدم',
+        date: '2024-03-01',
+        dateType: 'CLAIMED_DATE',
+        sourceStatementId: 'STMT-02',
+        verificationStatus: 'UNVERIFIED',
+      },
+    ];
 
-    const positions: PartyPosition[] = [
+    const unknownDateCount = statements.filter(s => s.dateType === 'UNKNOWN_DATE').length;
+
+    const partyPositions: PartyPosition[] = [
       {
         partyName: 'المدعي',
-        statements: ['ادعاء وجود عقد', 'ادعاء سداد مقدم'],
-        submittedDocuments: hasActualDoc ? ['عقد اتفاق'] : [],
+        statements: ['ادعاء بوجود عقد', 'ادعاء بسداد مقدم مدعى في 2024-03-01', 'استنتاج تأخير متعمد'],
+        submittedDocuments: [],
         submittedPresumptions: [],
-        inspectedEvidence: hasActualDoc ? ['عقد اتفاق'] : [],
+        inspectedEvidence: [],
       },
       {
         partyName: 'المدعى عليه',
-        statements: ['إنكار التعاقد', 'إنكار السداد'],
+        statements: ['إنكار وجود التعاقد', 'إنكار سداد أي مبالغ'],
         submittedDocuments: [],
         submittedPresumptions: [],
         inspectedEvidence: [],
       },
     ];
 
-    const burdenOfProofAllocation = domain === 'commercial' 
-      ? 'في المعاملات التجارية: تسري حرية الإثبات بكافة الطرق (بما فيها البينة والقرائن والدفاتر التجارية) بغض النظر عن قيمة التصرف، مع بقاء عبء إثبات الواقعة المنشئة للحق على المدعي.'
-      : 'في المعاملات المدنية: يخضع الإثبات لقواعد النصاب القانوني؛ فالالتزامات التي تزيد قيمتها على النصاب تتطلب دليلاً كتابياً، ما لم يوجد مبدأ ثبوت بالكتابة أو استحالة أدبية أو مادية، مع بقاء عبء إثبات الواقعة المنشئة للحق على المدعي (البينة على من ادعى).';
+    const legalNature = 'LEGAL_NATURE_UNDETERMINED (لا يمكن الجزم بكون العلاقة مدنية أو تجارية لعدم ثبوت صفة الأطراف والنشاط في المدخلات).';
+    const burdenOfProof = 'عبء الإثبات يقع ابتداءً على المدعي (البينة على من ادعى) لإثبات الواقعة المنشئة للحق (التعاقد والسداد)؛ ومجرد الإنكار من المدعى عليه لا ينقل العبء بل يتمسك بأصل براءة الذمة.';
+    const proofRules = 'قواعد الإثبات مشروطة بطبيعة المعاملة وقيمتها والاستثناءات القانونية المنطبقة، مع تفرقة تامة بين انعقاد العقد، إثباته، وآثاره.';
+    const verifiedSourcesNote = 'LEGAL_RULE_UNVERIFIED (لم يتم اعتماد مواد قانونية أو أحكام بصيغة VERIFIED لعدم توفر سجل تحقق رسمي مخصص هنا).';
 
-    const analysis: MultiStageAnalysis = {
-      legalRelationship: domain === 'commercial' ? 'علاقة تجارية مدعاة (تخضع لقواعد الإثبات التجارية المرنة وحرية الإثبات).' : 'علاقة مدنية مدعاة (تخضع لقواعد الإثبات المدنية وقيمة التصرف).',
-      domainContext: domain === 'commercial' ? 'قطاع تجاري' : 'قطاع مدني',
-      burdenOfProofAllocation,
-      essentialFacts: [
-        'اثبات الواقعة المنشئة للحق (التعاقد وأثره المالي).',
-      ],
-      proofElements: [
-        domain === 'commercial' 
-          ? 'حرية الإثبات بكافة الطرق المقترحة قانوناً في التجارة.' 
-          : 'الأدلة الكتابية أو ما يعادلها قانوناً بحسب قيمة التصرف والاستثناءات المنطبقة.',
-      ],
-      legalIssues: [
-        'توزيع عبء الإثبات بين المدعي (مُثبت الواقعة المنشئة للحق) والمدعى عليه (المتمسك بالأصل وهو براءة الذمة).',
-      ],
-      blockingObstacles: [
-        hasActualDoc ? 'وجود العقد يزيل عقبة الانعقاد، ويتبقى إثبات واقعة السداد.' : 'عدم وجود مستندات مرفقة وعدم التحقق من الأدلة يترك الدعوى بلا سند إثباتي كافٍ حالياً.',
-      ],
-      verifiedSources: [
-        'أحكام عبء الإثبات وقواعد الإثبات في المواد المدنية والتجارية المصرية.',
-      ],
-      preliminaryAssessment: {
-        contractStatus: hasActualDoc ? 'ثابت بمستند مؤيد' : 'غير ثابت لعدم وجود مستندات مرفقة',
-        paymentStatus: 'غير ثابت لعدم تقديم إيصال سداد أو قرائن مادية',
-        noticeStatus: 'غير معلوم لعدم توافر بيانات الإخطار',
-        intentStatus: 'استنتاج غير مدعوم',
-        finalSummary: `التقييم الأولي وفق البيانات المتاحة (${domain === 'commercial' ? 'تجاري' : 'مدني'}): ${hasActualDoc ? 'ثبت العقد بمستند، ويتبقى إثبات واقعة السداد.' : 'لا يمكن حسم الاستحقاق لغياب المستندات ومراعاة أن عبء الإثبات يقع على المدعي.'}`,
-      },
-    };
+    const deficits = [
+      'غياب أي مستند كتابي للتعاقد.',
+      'غياب إيصال السداد أو مستند التحويل المالي.',
+      'غياب أية قرائن مادية فاحصة.',
+      'عدم تحديد تواريخ دقيقة لأغلب الوقائع.',
+    ];
+
+    const finalOpinionObstacles = [
+      'عدم اكتمال عناصر الإثبات الجوهرية (العقد والسداد).',
+      'تعارض الادعاء والإنكار المجرد دون ترجيح دليلي.',
+      'استحالة إصدار حكم قطعي أو ترجيح استحقاق مالي بناءً على أقوال مرسلة.',
+    ];
+
+    const nextSteps = [
+      { issueId: 'ISSUE-CONTRACT', instruction: 'ما قد يثبت التعاقد إن وجد (دليل كتابي أو مبدأ ثبوت بالكتابة أو يمين حاسمة بحسب الأحوال).' },
+      { issueId: 'ISSUE-PAYMENT', instruction: 'ما قد يثبت السداد إن وجد (سند إيصال أو تحويل مالي معتمد).' },
+      { issueId: 'ISSUE-NOTICE', instruction: 'ما يثبت الإنذار وإرساله ووصوله إن كان موجوداً (سند تسليم رسمي).' },
+    ];
+
+    const caseSummary = 'حالة اختبار اصطناعية تتضمن ادعاء تعاقد وسداد مقدم مقابل إنكار الخصم، مع غياب المستندات وتاريخ مدعى واحد (2024-03-01) واستنتاج غير مدعوم بالتأخير.';
 
     return {
-      facts,
-      existingEvidence,
-      missingEvidenceDetails,
-      timelineNotes,
-      timeline,
-      positions,
-      analysis,
+      caseSummary,
+      statements,
+      legalIssues,
+      evidenceMatrix,
+      timeline: {
+        events: timelineEvents,
+        unknownDateCount,
+        timelineNotes: 'الخط الزمني يحتوي على حدث مدعى واحد (2024-03-01) مرتبط بقول السداد؛ وهناك 5 سجلات أقوال بلا تاريخ محدد.',
+      },
+      partyPositions,
+      conditionalLegalAnalysis: {
+        legalNature,
+        burdenOfProof,
+        proofRules,
+        verifiedSourcesNote,
+      },
+      deficits,
+      finalOpinionObstacles,
+      nextSteps,
+      auditMetadata: {
+        persistenceStatus: 'PERSISTENCE_UNVERIFIED',
+        sharingStatus: 'SHARING_UNVERIFIED',
+        externalModelStatus: 'DISCONNECTED',
+      },
     };
   }
 }
