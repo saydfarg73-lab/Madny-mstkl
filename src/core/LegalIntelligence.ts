@@ -89,16 +89,19 @@ export interface CaseAnalysisReport {
 export interface CaseInputData {
   statements?: StatementRecord[];
   evidenceItems?: RigorousEvidence[];
-  domain?: 'civil' | 'commercial';
+  domain?: 'civil' | 'commercial' | undefined;
 }
 
 export class LegalIntelligenceEngine {
   /**
    * True dynamic case analysis engine. Derives statements, issues, evidence matrix, 
    * timeline, party positions, deficits, and report strictly from input caseData.
+   * If caseData.statements is provided as empty array, statements is empty (no synthetic fixture resurrection).
+   * If caseData.domain is absent, legalNature is LEGAL_NATURE_UNDETERMINED.
    */
   public static rebuildCaseAnalysis(caseData?: CaseInputData): CaseAnalysisReport {
-    const defaultStatements: StatementRecord[] = [
+    // Empty statements if caseData.statements is explicitly provided (even if empty), otherwise default synthetic fixture if caseData is undefined
+    const statements: StatementRecord[] = caseData && 'statements' in caseData ? (caseData.statements || []) : [
       {
         statementId: 'STMT-01',
         statementText: 'ادعاء المدعي بوجود عقد شفهي أو كتابي',
@@ -180,8 +183,6 @@ export class LegalIntelligenceEngine {
       },
     ];
 
-    const statements = caseData?.statements && caseData.statements.length > 0 ? caseData.statements : defaultStatements;
-
     const issueMap = new Map<string, { title: string; hasClaim: boolean; hasDenial: boolean; hasInference: boolean }>();
     statements.forEach(s => {
       if (!issueMap.has(s.issueId)) {
@@ -213,9 +214,9 @@ export class LegalIntelligenceEngine {
           eventId: `EVT-${s.statementId}`,
           eventDescription: `تاريخ مدعى للواقعة: ${s.statementText}`,
           date: s.date,
-          dateType: s.dateType,
+          dateType: s.dateType as DateType,
           sourceStatementId: s.statementId,
-          verificationStatus: s.verificationStatus,
+          verificationStatus: s.verificationStatus as 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTING' | 'OUTDATED',
         });
       }
     });
@@ -272,22 +273,26 @@ export class LegalIntelligenceEngine {
       inspectedEvidence: [],
     };
 
-    const domain = caseData?.domain || 'civil';
-    const legalNature = domain === 'commercial' 
-      ? 'علاقة تجارية مدعاة (تخضع لقواعد الإثبات التجارية المرنة وحرية الإثبات).' 
-      : 'علاقة مدنية مدعاة (تخضع لقواعد الإثبات المدنية وقيمة التصرف).';
-    const burdenOfProof = 'عبء الإثبات يقع ابتداءً على المدعي (البينة على من ادعى) لإثبات الواقعة المنشئة للحق؛ ومجرد الإنكار من المدعى عليه لا ينقل العبء بل يتمسك بأصل براءة الذمة.';
-    const proofRules = 'قواعد الإثبات مشروطة بطبيعة المعاملة وقيمتها والاستثناءات القانونية المنطبقة.';
+    const domain = caseData?.domain;
+    let legalNature = 'LEGAL_NATURE_UNDETERMINED (غياب صفة الأطراف والنشاط والقيمة يمنع تحديد طبيعة التصرف بدقة).';
+    if (domain === 'commercial') {
+      legalNature = 'علاقة تجارية مدعاة (تخضع لقواعد الإثبات التجارية المرنة وحرية الإثبات).';
+    } else if (domain === 'civil') {
+      legalNature = 'علاقة مدنية مدعاة (تخضع لقواعد الإثبات المدنية وقيمة التصرف).';
+    }
+
+    const burdenOfProof = domain ? 'عبء الإثبات يقع ابتداءً على المدعي (البينة على من ادعى) لإثبات الواقعة المنشئة للحق.' : 'LEGAL_RULE_UNVERIFIED (لا توجد قواعد إثبات منطبقة لغياب تحديد طبيعة التصرف وصفة الأطراف).';
+    const proofRules = domain ? 'قواعد الإثبات مشروطة بطبيعة المعاملة وقيمتها والاستثناءات القانونية المنطبقة.' : 'غير محددة';
 
     const deficits = statements.filter(s => s.evidenceStatus === 'NO_EVIDENCE').map(s => `نقص دليل مدعم للواقعة: "${s.statementText}"`);
-    const finalOpinionObstacles = ['عدم اكتمال عناصر الإثبات الجوهرية (العقد والسداد).', 'تعارض الادعاء والإنكار المجرد دون ترجيح دليلي.'];
+    const finalOpinionObstacles = ['عدم اكتمال عناصر الإثبات الجوهرية.', 'تعارض الادعاء والإنكار المجرد دون ترجيح دليلي.'];
 
     const nextSteps = legalIssues.map(li => ({
       issueId: li.issueId,
       instruction: `ما قد يثبت ${li.title} إن وجد (أدلة كتابية أو قرائن قانونية معتبرة بحسب الأحوال).`,
     }));
 
-    const caseSummary = `حالة تحليل ديناميكية تتضمن ${statements.length} سجلات أقوال وواقعة (${statements.filter(s => s.statementClassification !== 'INFERENCE').length} غير استنتاجية + ${statements.filter(s => s.statementClassification === 'INFERENCE').length} استنتاج).`;
+    const caseSummary = `حالة تحليل ديناميكية تتضمن ${statements.length} سجلات أقوال وواقعة.`;
 
     return {
       caseSummary,
