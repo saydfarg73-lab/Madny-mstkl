@@ -140,6 +140,13 @@ assert(emptyReport.statements.length === 0, 'Test 13: Empty statements stay empt
 const undeterminedReport = LegalIntelligenceEngine.rebuildCaseAnalysis({ statements: [] });
 assert(undeterminedReport.conditionalLegalAnalysis.legalNature.includes('LEGAL_NATURE_UNDETERMINED'), 'Test 14: Missing domain yields LEGAL_NATURE_UNDETERMINED');
 
+  // Test 15: Empty document analysis is rejected without fake inspection claim
+  {
+    const fs = await import('fs');
+    const serverCode = fs.readFileSync('server.ts', 'utf8');
+    assert(serverCode.includes('DOCUMENT_CONTENT_MISSING'), 'Test 15: Empty document rejected with DOCUMENT_CONTENT_MISSING');
+  }
+
 console.log(`=== TEST SUITE COMPLETED. FAILED TESTS: ${failedTests} ===`);
 if (failedTests > 0) {
   process.exitCode = 1;

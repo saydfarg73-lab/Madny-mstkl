@@ -62,7 +62,10 @@ async function startServer() {
 
   // Document Analysis API
   app.post('/api/documents/analyze', async (req, res) => {
-    const { fileName, content } = req.body;
+    const { fileName, content } = req.body ?? {};
+    if (!fileName || !content || !String(content).trim()) {
+      return res.status(400).json({ error: 'DOCUMENT_CONTENT_MISSING: لا يوجد ملف أو محتوى قابل للفحص، ولم يتم فحص أي مستند.' });
+    }
     const extractedFacts = FactLedgerEngine.extractFacts(content || '', false);
     res.json({
       analysis: `تم فحص الملف "${fileName}" واستخراج الوقائع في سجل الوقائع كـ "ادعاء" لعدم وجود أصل مستند معتمد.`,
