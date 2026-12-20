@@ -132,6 +132,14 @@ const allSources = registry.getAllSources();
 const hasUncheckedVerified = allSources.some(s => s.verification === 'VERIFIED' && !s.authority);
 assert(!hasUncheckedVerified, 'Test 12: Source verification test ensures no source has VERIFIED status without verified authority/audit trail');
 
+// 13. Deleting all statements yields an empty ledger, no synthetic resurrection
+const emptyReport = LegalIntelligenceEngine.rebuildCaseAnalysis({ statements: [] });
+assert(emptyReport.statements.length === 0, 'Test 13: Empty statements stay empty without synthetic defaults');
+
+// 14. Missing domain yields LEGAL_NATURE_UNDETERMINED
+const undeterminedReport = LegalIntelligenceEngine.rebuildCaseAnalysis({ statements: [] });
+assert(undeterminedReport.conditionalLegalAnalysis.legalNature.includes('LEGAL_NATURE_UNDETERMINED'), 'Test 14: Missing domain yields LEGAL_NATURE_UNDETERMINED');
+
 console.log(`=== TEST SUITE COMPLETED. FAILED TESTS: ${failedTests} ===`);
 if (failedTests > 0) {
   process.exitCode = 1;
